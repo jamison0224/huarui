@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#263d31">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="华瑞对账">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <title>华瑞 · 对账单工作台</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <aside class="rail">
+    <div class="brand">HR<span>·</span></div>
+    <div class="rail-line"></div>
+    <div class="rail-icon active" title="对账单">▤</div>
+    <div class="rail-icon" id="railHistory" title="历史对账单">◷</div>
+    <div class="rail-icon" id="railManage" title="资料管理">⚙</div>
+    <div class="rail-bottom">离线可用</div>
+  </aside>
+
+  <main class="layout">
+    <header class="topbar">
+      <div class="crumb">业务工具 <span>/</span> 对账单</div>
+      <div class="top-actions">
+        <div class="local-pill"><i></i> 数据保存在本机，可离线录入</div>
+      </div>
+    </header>
+
+    <section class="intro">
+      <div>
+        <div class="eyebrow">RECONCILIATION DESK</div>
+        <h1>对账单工作台</h1>
+        <p>整理明细、核对金额，直接导出与原模板版式一致的 Excel 对账单。</p>
+      </div>
+      <div class="date-stamp"><span>今天</span><strong id="todayLabel">—</strong></div>
+    </section>
+
+    <div class="columns">
+      <section class="editor panel">
+        <div class="panel-head">
+          <div><span class="step">01</span><h2>单据信息</h2></div>
+          <button class="text-button" id="clearBtn">清空重填</button>
+        </div>
+        <div class="fields">
+          <label>客户名称
+            <select id="customerSelect"></select>
+            <input id="manualCustomer" placeholder="请输入客户名称" hidden>
+          </label>
+          <label>对账日期
+            <input id="billDate" type="date">
+          </label>
+        </div>
+
+        <div class="panel-head detail-head">
+          <div><span class="step">02</span><h2>商品明细</h2></div>
+          <span class="hint">重量 = 件数 × 规格　　金额 = 重量 × 单价</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>日期</th><th>商品名称</th><th>货号</th><th>规格</th>
+                <th>件数</th><th>重量 KG</th><th>单价</th><th>金额</th><th>采购单号</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody"></tbody>
+          </table>
+        </div>
+        <button class="add-row" id="addRow">＋ <span>添加一行商品</span></button>
+
+        <div class="editor-foot">
+          <div class="check-note"><span>✓</span> 导出为真正的 .xlsx，沿用模板版式与公式</div>
+          <button class="primary" id="exportBtn"><span>生成 Excel 对账单</span><b>↗</b></button>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="summary panel">
+          <div class="sum-overline">当前单据</div>
+          <div class="sum-total-label">应收总额</div>
+          <div class="sum-total"><small>¥</small><strong id="totalAmount">0.00</strong></div>
+          <div class="sum-upper" id="upperAmount">人民币零元整</div>
+          <div class="sum-divider"></div>
+          <div class="sum-row"><span>商品行数</span><strong id="itemCount">1 行</strong></div>
+          <div class="sum-row"><span>客户</span><strong id="sumCustomer">—</strong></div>
+          <div class="sum-row"><span>单据日期</span><strong id="sumDate">—</strong></div>
+          <div class="sum-foot">导出文件将沿用你提供的 Excel 模板（含合并单元格、公式与打印设置）</div>
+        </section>
+
+        <section class="recent panel">
+          <div class="recent-head"><h3>最近生成</h3><button class="text-button" id="allHistory">全部</button></div>
+          <div id="recentList" class="recent-list"></div>
+        </section>
+
+        <button class="manage-link" id="manageCustomerBtn">＋ 管理客户资料</button>
+        <button class="manage-link" id="manageProductBtn">＋ 管理商品 / 规格资料</button>
+        <button class="manage-link" id="backupBtn">⤓ 备份数据 / 恢复</button>
+      </aside>
+    </div>
+
+    <footer>华瑞对账单工作台 <span>·</span> 纯网页运行，数据保存在本机浏览器，无需本机 Python 服务</footer>
+  </main>
+
+  <!-- 客户资料 -->
+  <dialog id="customerDialog">
+    <div class="dialog-head">
+      <div><div class="eyebrow">CUSTOMERS</div><h2>客户资料</h2></div>
+      <button class="close" data-close>×</button>
+    </div>
+    <div class="manage-grid">
+      <section>
+        <h3>新增或更新客户</h3>
+        <label>客户名称<input id="newCustomer" placeholder="公司全称"></label>
+        <label>地址（选填）<input id="newAddress" placeholder="收货地址"></label>
+        <button class="secondary" id="saveCustomer">保存客户</button>
+      </section>
+      <section>
+        <h3>已建档客户</h3>
+        <div id="customerList" class="list-box"></div>
+      </section>
+    </div>
+    <div id="customerToast" class="toast"></div>
+  </dialog>
+
+  <!-- 商品资料 -->
+  <dialog id="productDialog">
+    <div class="dialog-head">
+      <div><div class="eyebrow">PRODUCTS</div><h2>商品 / 规格资料</h2></div>
+      <button class="close" data-close>×</button>
+    </div>
+    <div class="manage-grid">
+      <section>
+        <h3>新增或更新商品</h3>
+        <label>商品名称<input id="newProductName" list="productNameOptions" placeholder="合成型光亮剂"></label>
+        <datalist id="productNameOptions"></datalist>
+        <label>货号<input id="newProductCode" list="codeOptions" placeholder="HR318"></label>
+        <datalist id="codeOptions"></datalist>
+        <label>规格（公斤）<input id="newProductSpec" type="number" min="0" step="0.01" placeholder="50"></label>
+        <label>默认单价<input id="newProductPrice" type="number" min="0" step="0.01" placeholder="0.00"></label>
+        <button class="secondary" id="saveProduct">保存商品</button>
+      </section>
+      <section>
+        <h3>已建档商品</h3>
+        <div id="productList" class="list-box"></div>
+      </section>
+    </div>
+    <div id="productToast" class="toast"></div>
+  </dialog>
+
+  <!-- 历史对账单 -->
+  <dialog id="historyDialog">
+    <div class="dialog-head">
+      <div><div class="eyebrow">HISTORY</div><h2>历史对账单</h2></div>
+      <button class="close" data-close>×</button>
+    </div>
+    <div id="historyBody" class="history-body"></div>
+  </dialog>
+
+  <!-- 备份 / 恢复 -->
+  <dialog id="backupDialog">
+    <div class="dialog-head">
+      <div><div class="eyebrow">BACKUP</div><h2>备份 / 恢复数据</h2></div>
+      <button class="close" data-close>×</button>
+    </div>
+    <p class="dialog-note">数据默认保存在本机浏览器，不会上传到任何服务器。换设备或重装浏览器前，请先导出备份文件；在新设备上用「选择备份文件」恢复即可。</p>
+    <div class="backup-actions">
+      <button class="secondary" id="downloadBackup">导出备份（.json）</button>
+      <label class="file-btn">选择备份文件<input id="restoreFile" type="file" accept="application/json,.json" hidden></label>
+    </div>
+    <div id="backupToast" class="toast"></div>
+  </dialog>
+
+  <div id="toast" class="toast pop"></div>
+
+  <script src="vendor/jszip.min.js"></script>
+  <script src="template-data.js"></script>
+  <script src="exporter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

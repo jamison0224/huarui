@@ -1,0 +1,29 @@
+# ---- macOS ----
+.DS_Store
+
+# ---- 编辑器 / 预览缓存 ----
+.trae-html-share-packages/
+
+# ---- 打包产物 ----
+*.zip
+
+# ---- 证书 / 密钥（绝不提交）----
+*.p8
+*.p12
+*.pfx
+*.mobileprovision
+*.cer
+*.pem
+*.key
+.env
+.env.*
+
+# ---- 真实账单数据 / 本机导出与备份（绝不提交）----
+# 导出的对账单是真实业务数据，仅保留脱敏模板
+*.xlsx
+!reconciliation-template.xlsx
+*备份*.json
+*.sqlite3
+*.db
+*.sqlite
+data/

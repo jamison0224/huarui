@@ -454,6 +454,8 @@
   $('#customerList').addEventListener('click', function (e) {
     var i = e.target.getAttribute && e.target.getAttribute('data-del-customer');
     if (i === null || i === undefined) return;
+    var name = customers[Number(i)] && customers[Number(i)].name;
+    if (!confirm('确定删除客户「' + (name || '') + '」？删除后不可恢复。')) return;
     customers.splice(Number(i), 1);
     write(KEY.customers, customers);
     renderCustomerList(); renderCustomerSelect(); calc();
@@ -479,6 +481,9 @@
   $('#productList').addEventListener('click', function (e) {
     var i = e.target.getAttribute && e.target.getAttribute('data-del-product');
     if (i === null || i === undefined) return;
+    var p = products[Number(i)];
+    var label = (p && (p.name + (p.code ? ' / ' + p.code : ''))) || '';
+    if (!confirm('确定删除商品「' + label + '」？删除后不可恢复。')) return;
     products.splice(Number(i), 1);
     write(KEY.products, products);
     renderProductList();

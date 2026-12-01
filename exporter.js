@@ -156,6 +156,17 @@
     });
   }
 
+  // 平移 drawing 锚点（公章等图片），使其与下方签章区域随行数同步下移
+  function shiftDrawingAnchors(xml, delta) {
+    if (!delta) return xml;
+    // drawing 锚点行号为 0-indexed；模板公章 from.row=8（即第 9 行起），
+    // 与下方签章区一致，整体平移即可
+    return xml.replace(/(<xdr:(?:from|to)>[\s\S]*?<xdr:row>)(\d+)(<\/xdr:row>)/g, function (_m, pre, row, post) {
+      var r = parseInt(row, 10);
+      return pre + (r + delta) + post;
+    });
+  }
+
   // 明细行样式：A 日期 / B 名称 / C 货号 / D 规格 / E 件数 / F 重量 / G 单价 / H 金额 / I 采购单号
   var DETAIL_STYLE = { A: 6, B: 7, C: 5, D: 5, E: 5, F: 5, G: 8, H: 8, I: 9 };
 
@@ -252,6 +263,14 @@
     var lastRow = 14 + delta;
     sheetXml = sheetXml.replace(/<dimension ref="A1:I\d+"\s*\/>/,
       '<dimension ref="A1:I' + lastRow + '"/>');
+
+    // 7.5) 公章图片锚点随行数同步平移，保持与复核/日期的相对位置
+    var drawingPath = 'xl/drawings/drawing1.xml';
+    if (zip.file(drawingPath)) {
+      var drawingXml = await zip.file(drawingPath).async('string');
+      drawingXml = shiftDrawingAnchors(drawingXml, delta);
+      zip.file(drawingPath, drawingXml);
+    }
 
     // 8) 回写文件
     zip.file('xl/worksheets/sheet1.xml', sheetXml);

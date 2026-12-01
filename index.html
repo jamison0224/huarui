@@ -113,10 +113,11 @@
     </div>
     <div class="manage-grid">
       <section>
-        <h3>新增或更新客户</h3>
+        <h3>新增或编辑客户</h3>
         <label>客户名称<input id="newCustomer" placeholder="公司全称"></label>
         <label>地址（选填）<input id="newAddress" placeholder="收货地址"></label>
         <button class="secondary" id="saveCustomer">保存客户</button>
+        <button class="btn-mini" id="cancelEditCustomer" type="button" hidden>取消编辑</button>
       </section>
       <section>
         <h3>已建档客户</h3>
@@ -134,14 +135,15 @@
     </div>
     <div class="manage-grid">
       <section>
-        <h3>新增或更新商品</h3>
-        <label>商品名称<input id="newProductName" list="productNameOptions" placeholder="合成型光亮剂"></label>
+        <h3>新增或编辑商品</h3>
+        <label>商品名称<input id="newProductName" list="productNameOptions" placeholder="输入商品名称"></label>
         <datalist id="productNameOptions"></datalist>
-        <label>货号<input id="newProductCode" list="codeOptions" placeholder="HR318"></label>
+        <label>货号<input id="newProductCode" list="codeOptions" placeholder="输入货号"></label>
         <datalist id="codeOptions"></datalist>
         <label>规格（公斤）<input id="newProductSpec" type="number" min="0" step="0.01" placeholder="50"></label>
         <label>默认单价<input id="newProductPrice" type="number" min="0" step="0.01" placeholder="0.00"></label>
         <button class="secondary" id="saveProduct">保存商品</button>
+        <button class="btn-mini" id="cancelEditProduct" type="button" hidden>取消编辑</button>
       </section>
       <section>
         <h3>已建档商品</h3>

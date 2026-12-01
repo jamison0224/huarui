@@ -5,17 +5,16 @@
 (function () {
   'use strict';
 
-  // 演示用预设，首次打开时写入本机；可在「客户资料 / 商品资料」中自行增删改
+  // 客户演示资料；商品下拉选项只读取用户建立的商品档案。
   var PRESET_CUSTOMERS = ['示例客户有限公司'];
-  var PRODUCT_NAMES = ['合成型光亮剂', '合成型除蜡剂', '合成型除油剂'];
-  var CODES = ['HR308', 'HR318', 'HR302'];
   var SPECS = [25, 50, 100];
-  var PRESET_PRODUCTS = [
+  // 清理旧版本首次启动时写入的演示商品，避免它们继续作为固定选项出现。
+  var LEGACY_PRESET_PRODUCTS = [
     { name: '合成型光亮剂', code: 'HR318', spec: 50, price: 0 },
     { name: '合成型除蜡剂', code: 'HR308', spec: 25, price: 0 },
     { name: '合成型除油剂', code: 'HR302', spec: 50, price: 0 }
   ];
-  var KEY = { customers: 'hr.customers', products: 'hr.products', bills: 'hr.bills', draft: 'hr.draft' };
+  var KEY = { customers: 'hr.customers', products: 'hr.products', bills: 'hr.bills', draft: 'hr.draft', productMigration: 'hr.products.catalog-only-v1' };
 
   var $ = function (s) { return document.querySelector(s); };
   var today = new Date().toISOString().slice(0, 10);
@@ -33,10 +32,20 @@
   }
 
   var customers = read(KEY.customers, PRESET_CUSTOMERS.map(function (n) { return { name: n, address: '' }; }));
-  var products = read(KEY.products, PRESET_PRODUCTS.slice());
+  var products = read(KEY.products, []);
   var bills = read(KEY.bills, []);
+  var editingCustomerIndex = -1;
   write(KEY.customers, customers);
+  if (localStorage.getItem(KEY.productMigration) !== '1') {
+    products = products.filter(function (p) {
+      return !LEGACY_PRESET_PRODUCTS.some(function (seed) {
+        return p.name === seed.name && p.code === seed.code && Number(p.spec) === seed.spec && Number(p.price || 0) === seed.price;
+      });
+    });
+    localStorage.setItem(KEY.productMigration, '1');
+  }
   write(KEY.products, products);
+  var editingProductIndex = -1;
 
   // ---------------- 工具 ----------------
   function esc(s) {
@@ -267,8 +276,16 @@
     box.innerHTML = customers.length ? customers.map(function (c, i) {
       return '<div class="list-item"><span class="li-main">' + esc(c.name) +
         (c.address ? '<span class="li-sub">' + esc(c.address) + '</span>' : '') +
-        '</span><button class="btn-mini danger" data-del-customer="' + i + '">删除</button></div>';
+        '</span><span class="list-actions"><button class="btn-mini" data-edit-customer="' + i + '">编辑</button>' +
+        '<button class="btn-mini danger" data-del-customer="' + i + '">删除</button></span></div>';
     }).join('') : '<div class="list-item"><span class="li-main">暂无客户资料</span></div>';
+  }
+  function resetCustomerForm() {
+    editingCustomerIndex = -1;
+    $('#newCustomer').value = '';
+    $('#newAddress').value = '';
+    $('#saveCustomer').textContent = '保存客户';
+    $('#cancelEditCustomer').hidden = true;
   }
 
   // ---------------- 商品 ----------------
@@ -278,8 +295,18 @@
       return '<div class="list-item"><span class="li-main">' + esc(p.name) +
         '<span class="li-sub">货号 ' + esc(p.code || '—') + ' · 规格 ' + (p.spec ? '桶装/' + esc(p.spec) + '/公斤' : '—') +
         ' · 单价 ' + money(p.price) + '</span></span>' +
-        '<button class="btn-mini danger" data-del-product="' + i + '">删除</button></div>';
+        '<span class="list-actions"><button class="btn-mini" data-edit-product="' + i + '">编辑</button>' +
+        '<button class="btn-mini danger" data-del-product="' + i + '">删除</button></span></div>';
     }).join('') : '<div class="list-item"><span class="li-main">暂无商品资料</span></div>';
+  }
+  function resetProductForm() {
+    editingProductIndex = -1;
+    $('#newProductName').value = '';
+    $('#newProductCode').value = '';
+    $('#newProductSpec').value = '';
+    $('#newProductPrice').value = '';
+    $('#saveProduct').textContent = '保存商品';
+    $('#cancelEditProduct').hidden = true;
   }
   function renderDatalists() {
     $('#productNameOptions').innerHTML = productNames().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
@@ -307,19 +334,39 @@
         return '<option>' + esc(c) + '</option>';
       }).join('') + '<option value="__manual">手动输入</option>';
       // 恢复值：若原选项仍存在则保留，否则视为手动输入
-      if (curName === '__manual' || !productNames().includes(curName)) {
+      if (curName === '__manual') {
         nameSel.value = '__manual';
         nameManual.hidden = false;
-        nameManual.value = curName === '__manual' ? curNameManual : curName;
+        nameManual.value = curNameManual;
+      } else if (!curName) {
+        nameSel.value = '';
+        nameManual.hidden = true;
+        nameManual.value = '';
+      } else if (!productNames().includes(curName)) {
+        nameSel.value = '__manual';
+        nameManual.hidden = false;
+        nameManual.value = curName;
       } else {
         nameSel.value = curName;
+        nameManual.hidden = true;
+        nameManual.value = '';
       }
-      if (curCode === '__manual' || !productCodes().includes(curCode)) {
+      if (curCode === '__manual') {
         codeSel.value = '__manual';
         codeManual.hidden = false;
-        codeManual.value = curCode === '__manual' ? curCodeManual : curCode;
+        codeManual.value = curCodeManual;
+      } else if (!curCode) {
+        codeSel.value = '';
+        codeManual.hidden = true;
+        codeManual.value = '';
+      } else if (!productCodes().includes(curCode)) {
+        codeSel.value = '__manual';
+        codeManual.hidden = false;
+        codeManual.value = curCode;
       } else {
         codeSel.value = curCode;
+        codeManual.hidden = true;
+        codeManual.value = '';
       }
     });
   }
@@ -490,23 +537,45 @@
     var name = $('#newCustomer').value.trim();
     if (!name) { $('#customerToast').textContent = '请填写客户名称'; return; }
     var address = $('#newAddress').value.trim();
-    var found = null;
-    customers.forEach(function (c) { if (c.name === name) found = c; });
-    if (found) found.address = address; else customers.push({ name: name, address: address });
+    var duplicate = customers.some(function (c, i) { return i !== editingCustomerIndex && c.name === name; });
+    if (duplicate) { $('#customerToast').textContent = '这个客户名称已经建档'; return; }
+    var oldName = editingCustomerIndex >= 0 ? customers[editingCustomerIndex].name : '';
+    var wasSelected = oldName && $('#customerSelect').value === oldName;
+    var isEditing = editingCustomerIndex >= 0;
+    if (isEditing) customers[editingCustomerIndex] = { name: name, address: address };
+    else customers.push({ name: name, address: address });
     write(KEY.customers, customers);
-    $('#newCustomer').value = ''; $('#newAddress').value = '';
-    $('#customerToast').textContent = '客户资料已保存';
+    resetCustomerForm();
+    $('#customerToast').textContent = isEditing ? '客户资料已更新' : '客户资料已保存';
     renderCustomerSelect(); renderCustomerList();
-    $('#customerSelect').value = name;
-    $('#manualCustomer').hidden = true; $('#manualCustomer').value = '';
+    if (!isEditing || wasSelected) {
+      $('#customerSelect').value = name;
+      $('#manualCustomer').hidden = true; $('#manualCustomer').value = '';
+    }
     calc();
   });
+  $('#cancelEditCustomer').addEventListener('click', resetCustomerForm);
   $('#customerList').addEventListener('click', function (e) {
+    var editIndex = e.target.getAttribute && e.target.getAttribute('data-edit-customer');
+    if (editIndex !== null && editIndex !== undefined) {
+      editingCustomerIndex = Number(editIndex);
+      var customer = customers[editingCustomerIndex];
+      if (!customer) { resetCustomerForm(); return; }
+      $('#newCustomer').value = customer.name || '';
+      $('#newAddress').value = customer.address || '';
+      $('#saveCustomer').textContent = '保存修改';
+      $('#cancelEditCustomer').hidden = false;
+      $('#customerToast').textContent = '正在编辑客户资料';
+      $('#newCustomer').focus();
+      return;
+    }
     var i = e.target.getAttribute && e.target.getAttribute('data-del-customer');
     if (i === null || i === undefined) return;
     var name = customers[Number(i)] && customers[Number(i)].name;
     if (!confirm('确定删除客户「' + (name || '') + '」？删除后不可恢复。')) return;
     customers.splice(Number(i), 1);
+    if (editingCustomerIndex === Number(i)) resetCustomerForm();
+    else if (editingCustomerIndex > Number(i)) editingCustomerIndex--;
     write(KEY.customers, customers);
     renderCustomerList(); renderCustomerSelect(); calc();
   });
@@ -520,23 +589,44 @@
       spec: $('#newProductSpec').value ? Number($('#newProductSpec').value) : null,
       price: Number($('#newProductPrice').value) || 0
     };
-    var idx = -1;
-    products.forEach(function (x, i) { if (x.name === name && x.code === code) idx = i; });
-    if (idx >= 0) products[idx] = p; else products.push(p);
+    var duplicate = products.some(function (x, i) {
+      return i !== editingProductIndex && x.name === name && x.code === code;
+    });
+    if (duplicate) { $('#productToast').textContent = '这个商品名称和货号组合已经建档'; return; }
+    if (editingProductIndex >= 0) products[editingProductIndex] = p;
+    else products.push(p);
     write(KEY.products, products);
-    $('#newProductName').value = ''; $('#newProductCode').value = ''; $('#newProductSpec').value = ''; $('#newProductPrice').value = '';
-    $('#productToast').textContent = '商品资料已保存';
-    renderProductList(); refreshItemOptions();
+    $('#productToast').textContent = editingProductIndex >= 0 ? '商品资料已更新' : '商品资料已保存';
+    resetProductForm();
+    renderDatalists(); renderProductList(); refreshItemOptions();
   });
+  $('#cancelEditProduct').addEventListener('click', resetProductForm);
   $('#productList').addEventListener('click', function (e) {
+    var editIndex = e.target.getAttribute && e.target.getAttribute('data-edit-product');
+    if (editIndex !== null && editIndex !== undefined) {
+      editingProductIndex = Number(editIndex);
+      var product = products[editingProductIndex];
+      if (!product) { resetProductForm(); return; }
+      $('#newProductName').value = product.name || '';
+      $('#newProductCode').value = product.code || '';
+      $('#newProductSpec').value = product.spec == null ? '' : product.spec;
+      $('#newProductPrice').value = product.price == null ? '' : product.price;
+      $('#saveProduct').textContent = '保存修改';
+      $('#cancelEditProduct').hidden = false;
+      $('#productToast').textContent = '正在编辑商品资料';
+      $('#newProductName').focus();
+      return;
+    }
     var i = e.target.getAttribute && e.target.getAttribute('data-del-product');
     if (i === null || i === undefined) return;
     var p = products[Number(i)];
     var label = (p && (p.name + (p.code ? ' / ' + p.code : ''))) || '';
     if (!confirm('确定删除商品「' + label + '」？删除后不可恢复。')) return;
     products.splice(Number(i), 1);
+    if (editingProductIndex === Number(i)) resetProductForm();
+    else if (editingProductIndex > Number(i)) editingProductIndex--;
     write(KEY.products, products);
-    renderProductList(); refreshItemOptions();
+    renderDatalists(); renderProductList(); refreshItemOptions();
   });
 
   $('#historyBody').addEventListener('click', function (e) {

@@ -1,5 +1,5 @@
 /* 离线缓存：首次访问后即可断网使用 */
-var CACHE = 'hr-reconcile-v1';
+var CACHE = 'hr-reconcile-v2';
 var ASSETS = [
   './',
   './index.html',

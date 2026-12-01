@@ -117,6 +117,7 @@ dialog::backdrop{background:#1b251d70}
 .list-item:last-child{border-bottom:0}
 .list-item .li-main{color:#3b463c;overflow:hidden;text-overflow:ellipsis}
 .list-item .li-sub{display:block;color:#9aa095;font-size:9px;margin-top:3px}
+.list-actions{display:flex;flex:none;gap:5px}
 .btn-mini{border:1px solid #e2e6df;background:#fff;border-radius:4px;padding:5px 8px;font:inherit;font-size:10px;color:#6c766a;cursor:pointer}
 .btn-mini:hover{border-color:#b9c6b6;color:#3f6649}
 .btn-mini.danger:hover{border-color:#dcb3a8;color:#b7705f}

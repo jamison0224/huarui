@@ -52,6 +52,7 @@ td input:focus,td select:focus{background:#fff;border-color:#9eae9b}
 td .date-input{min-width:112px}
 td .field-name-choice,td .field-code{min-width:132px}
 td .field-name-manual{min-width:132px;margin-top:4px}
+td .field-code-manual{min-width:132px;margin-top:4px}
 td .field-spec-choice{min-width:132px}
 td .field-spec-manual{margin-top:4px;min-width:96px}
 td .field-qty{min-width:58px}

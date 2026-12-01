@@ -87,6 +87,14 @@
     else if (n) { el.value = 'custom'; manual.value = String(n); manual.hidden = false; }
     else { el.value = '50'; manual.hidden = true; }
   }
+  function setCodeChoice(row, code) {
+    var v = (code == null ? '' : String(code)).trim();
+    var el = row.querySelector('.field-code');
+    var manual = row.querySelector('.field-code-manual');
+    if (CODES.indexOf(v) >= 0) { el.value = v; manual.value = ''; manual.hidden = true; }
+    else if (v) { el.value = '__manual'; manual.value = v; manual.hidden = false; }
+    else { el.value = ''; manual.value = ''; manual.hidden = true; }
+  }
   function findProductByName(name) {
     for (var i = 0; i < products.length; i++) if (products[i].name === name) return products[i];
     return null;
@@ -106,7 +114,7 @@
     }).join('') + '<option value="__manual">手动输入</option>';
     var codeOptions = '<option value="">选择货号</option>' + CODES.map(function (c) {
       return '<option>' + esc(c) + '</option>';
-    }).join('');
+    }).join('') + '<option value="__manual">手动输入</option>';
     var specOptions = SPECS.map(function (s) {
       return '<option value="' + s + '">桶装/' + s + '/公斤</option>';
     }).join('') + '<option value="custom">手动输入</option>';
@@ -115,7 +123,8 @@
       '<td data-label="日期"><input class="date-input field-date" type="date" value="' + esc(item.date || $('#billDate').value || today) + '"></td>' +
       '<td data-label="商品名称"><select class="field-name-choice">' + nameOptions + '</select>' +
         '<input class="field-name-manual" placeholder="手动填写商品名称" value="' + esc(item.name || '') + '" hidden></td>' +
-      '<td data-label="货号"><select class="field-code">' + codeOptions + '</select></td>' +
+      '<td data-label="货号"><select class="field-code">' + codeOptions + '</select>' +
+        '<input class="field-code-manual" placeholder="手动填写货号" value="' + esc(item.code || '') + '" hidden></td>' +
       '<td data-label="规格"><select class="field-spec-choice">' + specOptions + '</select>' +
         '<input class="field-spec-manual" type="number" min="0" step="0.01" placeholder="输入公斤数" hidden></td>' +
       '<td data-label="件数"><input class="field-qty" type="number" min="0" step="1" placeholder="0" value="' + esc(item.qty == null ? '' : item.qty) + '"></td>' +
@@ -133,7 +142,7 @@
       if (PRODUCT_NAMES.indexOf(item.name) >= 0) nameChoice.value = item.name;
       else { nameChoice.value = '__manual'; tr.querySelector('.field-name-manual').hidden = false; }
     }
-    if (item.code) tr.querySelector('.field-code').value = item.code;
+    if (item.code) setCodeChoice(tr, item.code);
     setSpecChoice(tr, item.spec);
 
     nameChoice.addEventListener('change', function () {
@@ -148,8 +157,14 @@
       calc();
     });
     tr.querySelector('.field-code').addEventListener('change', function (e) {
-      var p = findProductByCode(e.target.value);
-      if (p) autofill(tr, p);
+      var manual = e.target.value === '__manual';
+      var input = tr.querySelector('.field-code-manual');
+      input.hidden = !manual;
+      if (manual) { input.value = ''; input.focus(); }
+      else {
+        var p = findProductByCode(e.target.value);
+        if (p) autofill(tr, p);
+      }
       calc();
     });
     tr.querySelector('.field-spec-choice').addEventListener('change', function (e) {
@@ -171,7 +186,7 @@
   function autofill(tr, product) {
     var nameChoice = tr.querySelector('.field-name-choice');
     if (product.name && PRODUCT_NAMES.indexOf(product.name) >= 0 && !nameChoice.value) nameChoice.value = product.name;
-    if (product.code) tr.querySelector('.field-code').value = product.code;
+    if (product.code) setCodeChoice(tr, product.code);
     if (product.spec) setSpecChoice(tr, product.spec);
     if (product.price !== undefined && product.price !== null && product.price !== '') {
       tr.querySelector('.field-price').value = product.price;
@@ -181,13 +196,15 @@
   function readRow(tr) {
     var nameChoice = tr.querySelector('.field-name-choice').value;
     var name = nameChoice === '__manual' ? tr.querySelector('.field-name-manual').value.trim() : nameChoice;
+    var codeChoice = tr.querySelector('.field-code').value;
+    var code = codeChoice === '__manual' ? tr.querySelector('.field-code-manual').value.trim() : codeChoice;
     var spec = specText(tr);
     var weight = Number(specNumber(tr)) * (Number(tr.querySelector('.field-qty').value) || 0);
     var price = Number(tr.querySelector('.field-price').value) || 0;
     return {
       date: tr.querySelector('.field-date').value,
       name: name,
-      code: tr.querySelector('.field-code').value,
+      code: code,
       spec: spec,
       qty: tr.querySelector('.field-qty').value,
       weight: weight,
@@ -300,6 +317,7 @@
           nameChoice: tr.querySelector('.field-name-choice').value,
           nameManual: tr.querySelector('.field-name-manual').value,
           code: tr.querySelector('.field-code').value,
+          codeManual: tr.querySelector('.field-code-manual').value,
           specChoice: tr.querySelector('.field-spec-choice').value,
           specManual: tr.querySelector('.field-spec-manual').value,
           qty: tr.querySelector('.field-qty').value,
@@ -311,8 +329,9 @@
   }
   function rowFromDraft(d) {
     var name = d.nameChoice === '__manual' ? d.nameManual : d.nameChoice;
+    var code = d.code === '__manual' ? (d.codeManual || '') : d.code;
     var spec = d.specChoice === 'custom' ? d.specManual : d.specChoice;
-    return { date: d.date, name: name, code: d.code, spec: spec, qty: d.qty, price: d.price, order: d.order };
+    return { date: d.date, name: name, code: code, spec: spec, qty: d.qty, price: d.price, order: d.order };
   }
   function loadDraft() {
     var d = read(KEY.draft, null);

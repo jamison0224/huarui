@@ -91,7 +91,7 @@
     var v = (code == null ? '' : String(code)).trim();
     var el = row.querySelector('.field-code');
     var manual = row.querySelector('.field-code-manual');
-    if (CODES.indexOf(v) >= 0) { el.value = v; manual.value = ''; manual.hidden = true; }
+    if (productCodes().indexOf(v) >= 0) { el.value = v; manual.value = ''; manual.hidden = true; }
     else if (v) { el.value = '__manual'; manual.value = v; manual.hidden = false; }
     else { el.value = ''; manual.value = ''; manual.hidden = true; }
   }
@@ -104,15 +104,27 @@
     return null;
   }
 
+  // 从已建档商品中提取去重后的名称和货号
+  function productNames() {
+    var seen = {}; var list = [];
+    products.forEach(function (p) { if (p.name && !seen[p.name]) { seen[p.name] = true; list.push(p.name); } });
+    return list;
+  }
+  function productCodes() {
+    var seen = {}; var list = [];
+    products.forEach(function (p) { if (p.code && !seen[p.code]) { seen[p.code] = true; list.push(p.code); } });
+    return list;
+  }
+
   function newRow(item) {
     item = item || {};
     var body = $('#itemsBody');
     var tr = document.createElement('tr');
 
-    var nameOptions = '<option value="">选择商品名称</option>' + PRODUCT_NAMES.map(function (n) {
+    var nameOptions = '<option value="">选择商品名称</option>' + productNames().map(function (n) {
       return '<option>' + esc(n) + '</option>';
     }).join('') + '<option value="__manual">手动输入</option>';
-    var codeOptions = '<option value="">选择货号</option>' + CODES.map(function (c) {
+    var codeOptions = '<option value="">选择货号</option>' + productCodes().map(function (c) {
       return '<option>' + esc(c) + '</option>';
     }).join('') + '<option value="__manual">手动输入</option>';
     var specOptions = SPECS.map(function (s) {
@@ -139,7 +151,7 @@
     // 回填已保存的选项
     var nameChoice = tr.querySelector('.field-name-choice');
     if (item.name) {
-      if (PRODUCT_NAMES.indexOf(item.name) >= 0) nameChoice.value = item.name;
+      if (findProductByName(item.name)) nameChoice.value = item.name;
       else { nameChoice.value = '__manual'; tr.querySelector('.field-name-manual').hidden = false; }
     }
     if (item.code) setCodeChoice(tr, item.code);
@@ -185,7 +197,7 @@
   // 用已建档资料补全字段（选择商品名称/货号后自动带出货号、规格、单价）
   function autofill(tr, product) {
     var nameChoice = tr.querySelector('.field-name-choice');
-    if (product.name && PRODUCT_NAMES.indexOf(product.name) >= 0 && !nameChoice.value) nameChoice.value = product.name;
+    if (product.name && findProductByName(product.name) && !nameChoice.value) nameChoice.value = product.name;
     if (product.code) setCodeChoice(tr, product.code);
     if (product.spec) setSpecChoice(tr, product.spec);
     if (product.price !== undefined && product.price !== null && product.price !== '') {
@@ -270,8 +282,46 @@
     }).join('') : '<div class="list-item"><span class="li-main">暂无商品资料</span></div>';
   }
   function renderDatalists() {
-    $('#productNameOptions').innerHTML = PRODUCT_NAMES.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
-    $('#codeOptions').innerHTML = CODES.map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+    $('#productNameOptions').innerHTML = productNames().map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    $('#codeOptions').innerHTML = productCodes().map(function (c) { return '<option value="' + esc(c) + '">'; }).join('');
+  }
+
+  // 商品资料变更后，刷新所有明细行的商品名称/货号下拉选项（保留当前已选值）
+  function refreshItemOptions() {
+    var rows = document.querySelectorAll('#itemsBody tr');
+    rows.forEach(function (tr) {
+      var nameSel = tr.querySelector('.field-name-choice');
+      var nameManual = tr.querySelector('.field-name-manual');
+      var codeSel = tr.querySelector('.field-code');
+      var codeManual = tr.querySelector('.field-code-manual');
+      // 记录当前值
+      var curName = nameSel.value;
+      var curNameManual = nameManual.value;
+      var curCode = codeSel.value;
+      var curCodeManual = codeManual.value;
+      // 重建选项
+      nameSel.innerHTML = '<option value="">选择商品名称</option>' + productNames().map(function (n) {
+        return '<option>' + esc(n) + '</option>';
+      }).join('') + '<option value="__manual">手动输入</option>';
+      codeSel.innerHTML = '<option value="">选择货号</option>' + productCodes().map(function (c) {
+        return '<option>' + esc(c) + '</option>';
+      }).join('') + '<option value="__manual">手动输入</option>';
+      // 恢复值：若原选项仍存在则保留，否则视为手动输入
+      if (curName === '__manual' || !productNames().includes(curName)) {
+        nameSel.value = '__manual';
+        nameManual.hidden = false;
+        nameManual.value = curName === '__manual' ? curNameManual : curName;
+      } else {
+        nameSel.value = curName;
+      }
+      if (curCode === '__manual' || !productCodes().includes(curCode)) {
+        codeSel.value = '__manual';
+        codeManual.hidden = false;
+        codeManual.value = curCode === '__manual' ? curCodeManual : curCode;
+      } else {
+        codeSel.value = curCode;
+      }
+    });
   }
 
   // ---------------- 历史 ----------------
@@ -476,7 +526,7 @@
     write(KEY.products, products);
     $('#newProductName').value = ''; $('#newProductCode').value = ''; $('#newProductSpec').value = ''; $('#newProductPrice').value = '';
     $('#productToast').textContent = '商品资料已保存';
-    renderProductList();
+    renderProductList(); refreshItemOptions();
   });
   $('#productList').addEventListener('click', function (e) {
     var i = e.target.getAttribute && e.target.getAttribute('data-del-product');
@@ -486,7 +536,7 @@
     if (!confirm('确定删除商品「' + label + '」？删除后不可恢复。')) return;
     products.splice(Number(i), 1);
     write(KEY.products, products);
-    renderProductList();
+    renderProductList(); refreshItemOptions();
   });
 
   $('#historyBody').addEventListener('click', function (e) {
